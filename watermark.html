@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>批量图片加水印 - 前端 Canvas</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
+        input, button { margin: 5px; padding: 8px; }
+        #preview { max-width: 100%; height: auto; border: 1px solid #ccc; }
+        canvas { display: none; }
+    </style>
+</head>
+<body>
+    <h2>批量图片加水印工具</h2>
+    <input type="file" id="files" multiple accept="image/*">
+    <br>
+    <label>水印文字: <input type="text" id="watermark" value="© 2026 示例水印" style="width:200px;"></label>
+    <label>透明度: <input type="range" id="opacity" min="0.1" max="1" step="0.1" value="0.5"></label>
+    <label>位置: 
+        <select id="position">
+            <option value="bottom-right">右下角</option>
+            <option value="center">中心</option>
+            <option value="top-left">左上角</option>
+        </select>
+    </label>
+    <br>
+    <button onclick="processImages()">预览并下载</button>
+    <div id="preview"></div>
+
+    <script>
+        const filesInput = document.getElementById('files');
+        const watermarkInput = document.getElementById('watermark');
+        const opacityInput = document.getElementById('opacity');
+        const positionSelect = document.getElementById('position');
+        const previewDiv = document.getElementById('preview');
+
+        async function processImages() {
+            const files = filesInput.files;
+            if (files.length === 0) return alert('请先选择图片');
+
+            previewDiv.innerHTML = ''; // 清空预览
+
+            for (let file of files) {
+                const img = await loadImage(file);
+                const canvas = addWatermark(img);
+                const dataUrl = canvas.toDataURL('image/png');
+                
+                // 显示预览
+                const previewImg = document.createElement('img');
+                previewImg.src = dataUrl;
+                previewImg.style.maxWidth = '300px';
+                previewImg.style.margin = '10px';
+                previewDiv.appendChild(previewImg);
+
+                // 自动下载
+                downloadImage(dataUrl, file.name.replace(/\.[^/.]+$/, '_watermark.png'));
+            }
+        }
+
+        function loadImage(file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => resolve(img);
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function addWatermark(img) {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = img.width;
+            canvas.height = img.height;
+
+            // 绘制原图
+            ctx.drawImage(img, 0, 0);
+
+            // 设置水印样式
+            ctx.globalAlpha = parseFloat(opacityInput.value);
+            ctx.fillStyle = 'rgba(0,0,0,0.7)';
+            ctx.font = 'bold 48px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            const text = watermarkInput.value;
+            const position = positionSelect.value;
+
+            let x, y;
+            if (position === 'bottom-right') {
+                x = canvas.width - 100;
+                y = canvas.height - 50;
+            } else if (position === 'top-left') {
+                x = 100;
+                y = 50;
+            } else { // center
+                x = canvas.width / 2;
+                y = canvas.height / 2;
+            }
+
+            // 添加文字描边（可选，提升可读性）
+            ctx.strokeStyle = 'white';
+            ctx.lineWidth = 4;
+            ctx.strokeText(text, x, y);
+            ctx.fillText(text, x, y);
+
+            ctx.globalAlpha = 1; // 重置
+            return canvas;
+        }
+
+        function downloadImage(dataUrl, filename) {
+            const a = document.createElement('a');
+            a.href = dataUrl;
+            a.download = filename;
+            a.click();
+        }
+    </script>
+</body>
+</html>
